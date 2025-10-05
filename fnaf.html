@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FNAF Full Game</title>
+<style>
+body,html{margin:0;padding:0;overflow:hidden;font-family:monospace;background:#000;color:#fff;}
+button{cursor:pointer;}
+#fnaf-menu{position:fixed;inset:0;display:flex;justify-content:center;align-items:center;z-index:1000;background:#000;overflow:hidden;}
+.menu-bg{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,0.02),rgba(255,255,255,0.02) 2px,transparent 2px,transparent 4px);animation:staticFlicker 0.08s infinite;}
+@keyframes staticFlicker{0%{opacity:0.04;}50%{opacity:0.1;}100%{opacity:0.04;}}
+.menu-content{position:relative;text-align:center;z-index:10;}
+.title{font-size:60px;color:#ff6161;text-shadow:0 0 6px #ff6161,0 0 12px #ff6161,0 0 18px #ff0000;animation:flickerTitle 1.5s infinite;margin-bottom:40px;}
+@keyframes flickerTitle{0%,19%,21%,23%,25%,54%,56%,100%{opacity:1;}20%,22%,24%,55%{opacity:0.3;}}
+.buttons{display:flex;flex-direction:column;gap:18px;}
+.btn{padding:12px 28px;font-size:22px;border:2px solid #ff6161;border-radius:10px;background:rgba(0,0,0,0.6);color:#fff;text-shadow:0 0 4px #ff6161;transition:all 0.2s;}
+.btn:hover{color:#ff6161;box-shadow:0 0 14px #ff6161,0 0 28px rgba(255,100,100,0.3);transform:scale(1.05);}
+#game{display:none;position:relative;width:100vw;height:100vh;background:linear-gradient(to bottom,#111,#000);overflow:hidden;}
+#office{position:absolute;inset:0;background:linear-gradient(to bottom,#222,#111);box-shadow:inset 0 0 60px rgba(0,0,0,0.7);}
+.ceiling-light{position:absolute;top:0;left:0;width:100%;height:100%;background:radial-gradient(circle,#fff1 20%,transparent 80%);mix-blend-mode:overlay;animation:flickerLight 0.1s infinite alternate;}
+@keyframes flickerLight{0%{opacity:0.1;}50%{opacity:0.25;}100%{opacity:0.1;}}
+.camera-feed{position:absolute;width:150px;height:100px;border:2px solid #fff;background:repeating-linear-gradient(45deg,#222,#222 4px,#111 4px,#111 8px);box-shadow:0 0 12px rgba(255,255,255,0.5);cursor:pointer;z-index:50;}
+.animatronic{position:absolute;width:80px;height:120px;border-radius:10px;box-shadow:0 0 12px rgba(255,0,0,0.7);animation:sway 2s infinite alternate;display:none;transition:left 1s linear,right 1s linear;}
+@keyframes sway{0%{transform:rotate(-3deg);}50%{transform:rotate(3deg);}100%{transform:rotate(-3deg);}}
+.door-btn,.light-btn{position:absolute;padding:10px 16px;background:rgba(255,255,255,0.1);border:1px solid #fff;color:white;text-shadow:0 0 4px #fff;}
+#door-left{left:20px;bottom:20px;}#door-right{right:20px;bottom:20px;}#light-left{left:20px;bottom:60px;}#light-right{right:20px;bottom:60px;}
+#power-bar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:200px;height:20px;border:2px solid #fff;background:#222;}
+#power-fill{width:100%;height:100%;background:linear-gradient(to right,#0f0,#0a0);}
+#clock{position:absolute;top:10px;right:20px;font-size:24px;text-shadow:0 0 6px #fff;}
+.camera-bg{position:absolute;inset:0;z-index:10;background-size:cover;background-position:center;display:none;}
+</style>
+</head>
+<body>
+
+<div id="fnaf-menu">
+  <div class="menu-bg"></div>
+  <div class="menu-content">
+    <h1 class="title">Five Nights at the Office</h1>
+    <div class="buttons">
+      <button class="btn" id="start-night">Start Night</button>
+      <button class="btn" id="tutorial-btn">Tutorial</button>
+    </div>
+  </div>
+</div>
+
+<div id="game">
+  <div id="office"><div class="ceiling-light"></div></div>
+
+  <!-- Cameras -->
+  <div class="camera-bg" id="cam-bg-1" style="background-color:#111;"></div>
+  <div class="camera-bg" id="cam-bg-2" style="background-color:#222;"></div>
+  <div class="camera-feed" id="cam1" style="top:50px; left:50px;">Cam 1</div>
+  <div class="camera-feed" id="cam2" style="top:50px; right:50px;">Cam 2</div>
+
+  <!-- Animatronics -->
+  <div class="animatronic" id="bot1" style="top:200px; left:300px; background: linear-gradient(to bottom,#a00,#500);"></div>
+  <div class="animatronic" id="bot2" style="top:220px; right:300px; background: linear-gradient(to bottom,#00a,#005);"></div>
+
+  <!-- Doors & Lights -->
+  <button class="door-btn" id="door-left">Close Left Door</button>
+  <button class="door-btn" id="door-right">Close Right Door</button>
+  <button class="light-btn" id="light-left">Left Light</button>
+  <button class="light-btn" id="light-right">Right Light</button>
+
+  <!-- Power & Clock -->
+  <div id="power-bar"><div id="power-fill"></div></div>
+  <div id="clock">12 AM</div>
+</div>
+
+<script>
+const startBtn=document.getElementById('start-night');
+const cams=[document.getElementById('cam-bg-1'),document.getElementById('cam-bg-2')];
+let currentCam=-1;
+let power=100,powerDrainMultiplier=1,hour=12;
+
+startBtn.addEventListener('click',()=>{
+  document.getElementById('fnaf-menu').style.display='none';
+  document.getElementById('game').style.display='block';
+  playPhoneGuy(); startClock(); startPowerDrain(); startAnimatronics();
+});
+
+function playPhoneGuy(){
+  const msg=new SpeechSynthesisUtterance(
+    "Hello? Hello! Welcome to your first night. Watch the cameras and close the doors when the bots get close."
+  ); speechSynthesis.speak(msg);
+}
+
+function startClock(){
+  const clockEl=document.getElementById('clock');
+  const interval=setInterval(()=>{
+    hour++;
+    if(hour>6){ clockEl.textContent="6 AM"; clearInterval(interval); alert("You survived the night!");}
+    else clockEl.textContent=hour+" AM";
+  },5000);
+}
+
+function startPowerDrain(){
+  const powerEl=document.getElementById('power-fill');
+  setInterval(()=>{
+    power-=0.5*powerDrainMultiplier;
+    if(power<0) power=0;
+    powerEl.style.width=power+"%";
+    powerEl.style.background=power>50?"linear-gradient(to right,#0f0,#0a0)":power>20?"linear-gradient(to right,#ff0,#aa0)":"linear-gradient(to right,#f00,#500)";
+    if(power===0) alert("Power ran out! Night failed!");
+  },500);
+}
+
+function startAnimatronics(){
+  const bot1=document.getElementById('bot1');
+  const bot2=document.getElementById('bot2');
+  bot1.style.display='block'; bot2.style.display='block';
+  let pos1=300,pos2=300,doorLeftClosed=false,doorRightClosed=false;
+  document.getElementById('door-left').addEventListener('click',()=>{doorLeftClosed=!doorLeftClosed;alert(doorLeftClosed?"Left door closed!":"Left door opened!");});
+  document.getElementById('door-right').addEventListener('click',()=>{doorRightClosed=!doorRightClosed;alert(doorRightClosed?"Right door closed!":"Right door opened!");});
+
+  setInterval(()=>{
+    if(!doorLeftClosed) pos1-=5; if(!doorRightClosed) pos2-=4;
+    if(pos1<100){ alert("Bot1 got you! Night failed!"); pos1=300; } 
+    if(pos2<100){ alert("Bot2 got you! Night failed!"); pos2=300; }
+    bot1.style.left=pos1+"px"; bot2.style.right=pos2+"px";
+    powerDrainMultiplier=(doorLeftClosed||doorRightClosed)?2:1;
+  },1000);
+}
+
+// Lights (preview)
+document.getElementById('light-left').addEventListener('click',()=>{alert("Left light on!");});
+document.getElementById('light-right').addEventListener('click',()=>{alert("Right light on!");});
+
+// Camera switching
+document.getElementById('cam1').addEventListener('click',()=>{switchCam(0);});
+document.getElementById('cam2').addEventListener('click',()=>{switchCam(1);});
+function switchCam(i){if(currentCam!==-1)cams[currentCam].style.display='none';cams[i].style.display='block';currentCam=i;}
+</script>
+
+</body>
+</html>
